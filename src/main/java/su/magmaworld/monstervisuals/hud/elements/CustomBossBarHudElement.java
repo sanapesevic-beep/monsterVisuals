@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.ClientBossBar;
 import su.magmaworld.monstervisuals.hud.HudElement;
+import su.magmaworld.monstervisuals.mixin.BossBarHudMixin;
 import su.magmaworld.monstervisuals.render.Render2DUtils;
 
 import java.util.Collection;
@@ -16,7 +17,8 @@ public class CustomBossBarHudElement extends HudElement {
     @Override
     public void render(DrawContext context, MinecraftClient client, float tickDelta, int accentColor, int bgColor, int textColor) {
         if (client.inGameHud == null) return;
-        Collection<ClientBossBar> bars = client.inGameHud.getBossBarHud().bossBars.values();
+        BossBarHudMixin accessor = (BossBarHudMixin) client.inGameHud.getBossBarHud();
+        Collection<ClientBossBar> bars = accessor.monstervisuals$getBossBars().values();
         if (bars.isEmpty()) {
             setBounds(140, 14);
             return;
