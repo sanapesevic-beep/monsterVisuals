@@ -30,7 +30,32 @@ public class WinterMenuScreen extends Screen {
         }
     }
 
+    private static class Star {
+        float xNorm, yNorm, phase;
+        int size;
+
+        Star(float xNorm, float yNorm, float phase, int size) {
+            this.xNorm = xNorm;
+            this.yNorm = yNorm;
+            this.phase = phase;
+            this.size = size;
+        }
+    }
+
+    private static class Spark {
+        float xNorm, yNorm, phase, speed;
+
+        Spark(float xNorm, float yNorm, float phase, float speed) {
+            this.xNorm = xNorm;
+            this.yNorm = yNorm;
+            this.phase = phase;
+            this.speed = speed;
+        }
+    }
+
     private final List<Snowflake> snow = new ArrayList<>();
+    private final List<Star> stars = new ArrayList<>();
+    private final List<Spark> sparks = new ArrayList<>();
     private final Random random = new Random();
     private long lastFrameNs = System.nanoTime();
 
@@ -41,18 +66,40 @@ public class WinterMenuScreen extends Screen {
     @Override
     protected void init() {
         snow.clear();
-        int count = Math.max(70, Math.min(140, (this.width * this.height) / 5000));
-        for (int i = 0; i < count; i++) {
+        stars.clear();
+        sparks.clear();
+
+        int snowCount = Math.max(80, Math.min(160, (this.width * this.height) / 4500));
+        for (int i = 0; i < snowCount; i++) {
             snow.add(new Snowflake(
                     random.nextFloat() * this.width,
                     random.nextFloat() * this.height,
-                    22f + random.nextFloat() * 48f,
-                    1.2f + random.nextFloat() * 2.6f,
+                    20f + random.nextFloat() * 42f,
+                    1.0f + random.nextFloat() * 2.1f,
                     6f + random.nextFloat() * 14f,
                     random.nextFloat() * (float) (Math.PI * 2),
-                    120 + random.nextInt(135)
+                    115 + random.nextInt(135)
             ));
         }
+
+        for (int i = 0; i < 65; i++) {
+            stars.add(new Star(
+                    random.nextFloat(),
+                    random.nextFloat() * 0.62f,
+                    random.nextFloat() * (float) (Math.PI * 2),
+                    random.nextBoolean() ? 1 : 2
+            ));
+        }
+
+        for (int i = 0; i < 28; i++) {
+            sparks.add(new Spark(
+                    0.06f + random.nextFloat() * 0.88f,
+                    0.56f + random.nextFloat() * 0.38f,
+                    random.nextFloat() * (float) (Math.PI * 2),
+                    1.5f + random.nextFloat() * 2.3f
+            ));
+        }
+
         lastFrameNs = System.nanoTime();
     }
 
@@ -61,7 +108,7 @@ public class WinterMenuScreen extends Screen {
     }
 
     private int btnH() {
-        return 26;
+        return 25;
     }
 
     private int btnX() {
@@ -69,7 +116,7 @@ public class WinterMenuScreen extends Screen {
     }
 
     private int btnStartY() {
-        return Math.max(84, this.height / 2 - 22);
+        return Math.max(80, this.height / 2 - 28);
     }
 
     @Override
@@ -79,34 +126,25 @@ public class WinterMenuScreen extends Screen {
         lastFrameNs = nowNs;
         float time = nowNs / 1_000_000_000f;
 
-        // Зимний ночной градиент с лёгким фиолетовым оттенком
-        context.fillGradient(0, 0, this.width, this.height, 0xFF0A0D1A, 0xFF1A102B);
-        context.fillGradient(0, this.height / 2, this.width, this.height, 0x001A102B, 0xAA0C1324);
-
-        // Мягкое зимнее свечение (луна / северное сияние)
-        int glowColor = 0x229D00FF;
-        Render2DUtils.fillRoundedRect(context, this.width / 2 - 140, -40, 280, 120, 60, glowColor);
-
-        // Мемный жирный трёхцветный кот на фоне (справа или снизу по центру)
-        drawChonkyCalicoCat(context, time);
-
-        // Снег
+        drawSkyAndAurora(context, time);
+        drawPlanetAndMoon(context);
+        drawFloatingIslands(context, time);
+        drawMountainsAndSnow(context);
+        drawIceCrystals(context);
+        drawCalicoCatWithScarf(context, time);
+        drawSparks(context, time);
         updateAndDrawSnow(context, dt, time);
 
-        // Заголовок
+        // Лёгкое затемнение по центру, чтобы кнопки не терялись
+        context.fillGradient(0, 0, this.width, this.height, 0x26080614, 0x4A080614);
+
         int accent = MonsterVisualsClient.themes().accentColor(0f);
         String title = "MONSTER VISUALS";
         int titleX = (this.width - this.textRenderer.getWidth(title)) / 2;
-        int titleY = Math.max(24, btnStartY() - 52);
+        int titleY = Math.max(16, btnStartY() - 42);
+        Render2DUtils.fillRoundedRect(context, titleX - 10, titleY - 4, this.textRenderer.getWidth(title) + 20, 16, 6, 0x990A0716);
         context.drawText(this.textRenderer, title, titleX, titleY, accent, false);
 
-        String subtitle = "en".equals(LanguageManager.getLang())
-                ? "Winter Edition  •  1.21.4"
-                : "Зимний сезон  •  1.21.4";
-        int subX = (this.width - this.textRenderer.getWidth(subtitle)) / 2;
-        context.drawText(this.textRenderer, subtitle, subX, titleY + 14, 0xFFD8D0F0, false);
-
-        // Кнопки меню
         boolean en = "en".equals(LanguageManager.getLang());
         String[] labels = {
                 en ? "Singleplayer" : "Одиночная игра",
@@ -120,101 +158,224 @@ public class WinterMenuScreen extends Screen {
         int bh = btnH();
         int by = btnStartY();
 
-        for (int i = 0; i < labels.length; i++) {
+        for (String label : labels) {
             boolean hovered = hit(mouseX, mouseY, bx, by, bw, bh);
-            int bg = hovered ? 0xDD281842 : 0xB8110D1E;
-            int border = hovered ? accent : 0x55FFFFFF;
+            int bg = hovered ? 0xE82A1647 : 0xC4120D22;
+            int border = hovered ? accent : 0x88D9C7FF;
 
             Render2DUtils.fillRoundedRect(context, bx - 1, by - 1, bw + 2, bh + 2, 8, border);
             Render2DUtils.fillRoundedRect(context, bx, by, bw, bh, 7, bg);
 
-            int tx = bx + (bw - this.textRenderer.getWidth(labels[i])) / 2;
-            context.drawText(this.textRenderer, labels[i], tx, by + 9, hovered ? 0xFFFFFFFF : 0xFFEAE4FF, false);
+            int tx = bx + (bw - this.textRenderer.getWidth(label)) / 2;
+            context.drawText(this.textRenderer, label, tx, by + 9, hovered ? 0xFFFFFFFF : 0xFFF3EEFF, false);
             by += bh + 7;
         }
 
-        // Компактная кнопка ClickGUI в правом нижнем углу
         String guiLabel = "ClickGUI";
         int gw = 72;
         int gh = 20;
         int gx = this.width - gw - 12;
         int gy = this.height - gh - 12;
         boolean gHover = hit(mouseX, mouseY, gx, gy, gw, gh);
-        Render2DUtils.fillRoundedRect(context, gx, gy, gw, gh, 6, gHover ? accent : 0xB8140F24);
+        Render2DUtils.fillRoundedRect(context, gx, gy, gw, gh, 6, gHover ? accent : 0xCC140E26);
         context.drawText(this.textRenderer, guiLabel, gx + (gw - this.textRenderer.getWidth(guiLabel)) / 2, gy + 6, 0xFFFFFFFF, false);
     }
 
-    private void drawChonkyCalicoCat(DrawContext ctx, float time) {
-        // Лёгкое «дыхание» жирного кота
-        int breathe = Math.round((float) Math.sin(time * 2.2f) * 2f);
-        int cx = Math.min(this.width - 78, Math.max(this.width / 2 + 120, this.width - 96));
-        int cy = this.height - 62 + breathe;
+    private void drawSkyAndAurora(DrawContext ctx, float time) {
+        ctx.fillGradient(0, 0, this.width, this.height, 0xFF140C2E, 0xFF6B2378);
+        ctx.fillGradient(0, (int) (this.height * 0.45f), this.width, this.height, 0x006B2378, 0xFF28194A);
 
-        // Если экран совсем узкий (телефон в маленьком масштабе), сажаем кота в правый угол компактнее
-        if (this.width < 360) {
-            cx = this.width - 56;
-            cy = this.height - 48 + breathe;
+        int bands = 4;
+        for (int b = 0; b < bands; b++) {
+            int baseY = (int) (this.height * (0.14f + b * 0.09f));
+            int color = (b % 2 == 0) ? 0x332CD4C9 : 0x33C84B9A;
+            for (int x = 0; x < this.width; x += 12) {
+                int wave = Math.round((float) Math.sin(time * 0.8f + x * 0.015f + b) * 14f);
+                ctx.fill(x, baseY + wave, x + 12, baseY + wave + 24, color);
+            }
         }
 
-        int white = 0xF2F7F4F0;
-        int ginger = 0xF2F28C28;
-        int dark = 0xF21E1B24;
-        int pink = 0xF2FF9BB3;
-        int shadow = 0x44000000;
+        for (Star s : stars) {
+            float twinkle = 0.45f + 0.55f * (float) Math.sin(time * 2.5f + s.phase);
+            int alpha = Math.round(twinkle * 220f);
+            int sx = Math.round(s.xNorm * this.width);
+            int sy = Math.round(s.yNorm * this.height);
+            ctx.fill(sx, sy, sx + s.size, sy + s.size, (alpha << 24) | 0xFFFFFF);
+        }
+    }
 
-        // Тень под котом
-        Render2DUtils.fillRoundedRect(ctx, cx - 54, cy + 38 - breathe, 108, 12, 6, shadow);
+    private void drawPlanetAndMoon(DrawContext ctx) {
+        int moonX = (int) (this.width * 0.14f);
+        int moonY = (int) (this.height * 0.18f);
+        Render2DUtils.fillRoundedRect(ctx, moonX - 18, moonY - 18, 36, 36, 18, 0x338CF7FF);
+        Render2DUtils.fillRoundedRect(ctx, moonX - 11, moonY - 11, 22, 22, 11, 0xE6B8FBFF);
 
-        // Хвост (трёхцветный)
-        Render2DUtils.fillRoundedRect(ctx, cx + 34, cy + 8, 22, 12, 6, dark);
-        Render2DUtils.fillRoundedRect(ctx, cx + 44, cy + 6, 12, 10, 5, ginger);
+        int px = (int) (this.width * 0.78f);
+        int py = (int) (this.height * 0.25f);
+        int r = Math.max(24, Math.min(48, this.width / 14));
 
-        // Жирное тело (очень пухлое)
-        Render2DUtils.fillRoundedRect(ctx, cx - 48, cy - 12, 96, 56, 26, white);
-        // Рыжее пятно на боку
-        Render2DUtils.fillRoundedRect(ctx, cx - 42, cy - 2, 34, 28, 13, ginger);
-        // Чёрное пятно на спине/боку
-        Render2DUtils.fillRoundedRect(ctx, cx + 10, cy + 4, 32, 26, 12, dark);
+        // Кольцо планеты (задняя и передняя дуга)
+        for (int i = -r * 2; i <= r * 2; i += 3) {
+            float norm = i / (float) (r * 2);
+            int rx = px + i;
+            int ry = py + Math.round(norm * 10f) + Math.round((float) Math.sqrt(Math.max(0f, 1f - norm * norm)) * 6f);
+            ctx.fill(rx, ry, rx + 4, ry + 3, 0x88E5B8F5);
+        }
 
-        // Пухлая голова
-        Render2DUtils.fillRoundedRect(ctx, cx - 34, cy - 44, 68, 46, 20, white);
+        Render2DUtils.fillRoundedRect(ctx, px - r, py - r, r * 2, r * 2, r, 0xEEB688E8);
 
-        // Левое ухо (рыжее) и правое ухо (чёрное)
-        Render2DUtils.fillRoundedRect(ctx, cx - 30, cy - 58, 18, 20, 5, ginger);
-        Render2DUtils.fillRoundedRect(ctx, cx - 26, cy - 53, 10, 12, 3, pink);
+        for (int i = -r * 2; i <= r * 2; i += 3) {
+            float norm = i / (float) (r * 2);
+            if (Math.abs(norm) > 0.95f) continue;
+            int rx = px + i;
+            int ry = py + Math.round(norm * 10f) - Math.round((float) Math.sqrt(Math.max(0f, 1f - norm * norm)) * 6f);
+            ctx.fill(rx, ry, rx + 4, ry + 3, 0xCCF5D6FF);
+        }
+    }
 
-        Render2DUtils.fillRoundedRect(ctx, cx + 12, cy - 58, 18, 20, 5, dark);
-        Render2DUtils.fillRoundedRect(ctx, cx + 16, cy - 53, 10, 12, 3, pink);
+    private void drawFloatingIslands(DrawContext ctx, float time) {
+        drawIsland(ctx, (int) (this.width * 0.24f), (int) (this.height * 0.44f + Math.sin(time * 1.3f) * 4f), 1.0f);
+        drawIsland(ctx, (int) (this.width * 0.54f), (int) (this.height * 0.33f + Math.cos(time * 1.1f) * 3f), 0.72f);
+        drawIsland(ctx, (int) (this.width * 0.88f), (int) (this.height * 0.56f + Math.sin(time * 1.5f + 1f) * 3f), 0.65f);
+    }
 
-        // Пятна на лбу (классический трёхцветный окрас)
-        Render2DUtils.fillRoundedRect(ctx, cx - 28, cy - 42, 20, 14, 6, dark);
-        Render2DUtils.fillRoundedRect(ctx, cx + 8, cy - 42, 20, 14, 6, ginger);
+    private void drawIsland(DrawContext ctx, int cx, int cy, float s) {
+        int w = Math.round(66 * s);
+        int h = Math.round(14 * s);
+        Render2DUtils.fillRoundedRect(ctx, cx - w / 2, cy, w, h, Math.max(4, Math.round(7 * s)), 0xE6D8E8FF);
+        int coneW = Math.round(w * 0.78f);
+        int coneH = Math.round(24 * s);
+        for (int i = 0; i < coneH; i++) {
+            float t = i / (float) coneH;
+            int rw = Math.max(2, Math.round(coneW * (1f - t)));
+            ctx.fill(cx - rw / 2, cy + h + i, cx + rw / 2, cy + h + i + 1, 0xE63D2E66);
+        }
+        // Мини-ёлочки
+        for (int tIdx = -1; tIdx <= 1; tIdx++) {
+            int tx = cx + Math.round(tIdx * 16 * s);
+            int th = Math.round((tIdx == 0 ? 22 : 16) * s);
+            for (int y = 0; y < th; y++) {
+                int rw = Math.max(2, Math.round((12 * s) * (1f - y / (float) th)));
+                ctx.fill(tx - rw / 2, cy - y, tx + rw / 2, cy - y + 1, 0xFF69A8D9);
+            }
+        }
+    }
 
-        // Мемные сонные глаза
-        ctx.fill(cx - 18, cy - 25, cx - 8, cy - 22, dark);
-        ctx.fill(cx + 8, cy - 25, cx + 18, cy - 22, dark);
-        // Блик/зрачок
-        ctx.fill(cx - 14, cy - 22, cx - 10, cy - 19, dark);
-        ctx.fill(cx + 10, cy - 22, cx + 14, cy - 19, dark);
+    private void drawMountainsAndSnow(DrawContext ctx) {
+        int baseY = (int) (this.height * 0.78f);
+        int[] peaksX = {
+                Math.round(this.width * 0.10f),
+                Math.round(this.width * 0.28f),
+                Math.round(this.width * 0.50f),
+                Math.round(this.width * 0.74f),
+                Math.round(this.width * 0.92f)
+        };
+        int[] peaksH = {90, 120, 82, 108, 76};
 
-        // Розовый носик и мемный ротик «w»
-        Render2DUtils.fillRoundedRect(ctx, cx - 3, cy - 16, 6, 4, 2, pink);
-        ctx.fill(cx - 7, cy - 11, cx - 1, cy - 10, dark);
-        ctx.fill(cx + 1, cy - 11, cx + 7, cy - 10, dark);
+        for (int i = 0; i < peaksX.length; i++) {
+            int px = peaksX[i];
+            int ph = peaksH[i];
+            for (int y = 0; y < ph; y++) {
+                float t = y / (float) ph;
+                int halfW = Math.max(2, Math.round(ph * 1.15f * t));
+                int color = (y < ph * 0.28f) ? 0xFFE8F4FF : 0xFF472C7A;
+                ctx.fill(px - halfW, baseY - ph + y, px + halfW, baseY - ph + y + 1, color);
+            }
+        }
 
-        // Пухлые щёчки (румянец)
-        Render2DUtils.fillRoundedRect(ctx, cx - 24, cy - 16, 8, 4, 2, 0x88FF9BB3);
-        Render2DUtils.fillRoundedRect(ctx, cx + 16, cy - 16, 8, 4, 2, 0x88FF9BB3);
+        // Сугробы
+        ctx.fillGradient(0, baseY - 12, this.width, this.height, 0xFFE9E2FF, 0xFFD8D0F5);
+        Render2DUtils.fillRoundedRect(ctx, -20, baseY - 6, this.width + 40, this.height - baseY + 30, 32, 0xFFF3EEFF);
+    }
+
+    private void drawIceCrystals(DrawContext ctx) {
+        int baseY = (int) (this.height * 0.80f);
+        drawCrystal(ctx, 26, baseY - 46, 18, 52);
+        drawCrystal(ctx, 52, baseY - 34, 14, 38);
+        drawCrystal(ctx, this.width - 42, baseY - 48, 20, 54);
+        drawCrystal(ctx, this.width - 66, baseY - 32, 13, 36);
+    }
+
+    private void drawCrystal(DrawContext ctx, int x, int y, int w, int h) {
+        Render2DUtils.fillRoundedRect(ctx, x, y, w, h, 4, 0xCC7CE8FF);
+        Render2DUtils.fillRoundedRect(ctx, x + 2, y + 3, Math.max(2, w / 3), h - 6, 2, 0xAAE7FCFF);
+    }
+
+    private void drawCalicoCatWithScarf(DrawContext ctx, float time) {
+        int bob = Math.round((float) Math.sin(time * 2.4f) * 2f);
+        int cx = Math.min(this.width - 54, Math.max(120, Math.round(this.width * 0.72f)));
+        int cy = (int) (this.height * 0.80f) + bob;
+
+        int outline = 0xFF2B1D38;
+        int white = 0xFFFDFBF9;
+        int ginger = 0xFFF59A38;
+        int dark = 0xFF3A3444;
+        int scarf = 0xFF39C5D6;
+        int pink = 0xFFFF9BB3;
+
+        // Тень
+        Render2DUtils.fillRoundedRect(ctx, cx - 32, cy + 16 - bob, 64, 10, 5, 0x443B325E);
+
+        // Хвост (рыжий)
+        Render2DUtils.fillRoundedRect(ctx, cx + 18, cy - 10, 22, 10, 5, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx + 20, cy - 8, 18, 6, 3, ginger);
+        Render2DUtils.fillRoundedRect(ctx, cx + 30, cy - 22, 10, 18, 5, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx + 32, cy - 20, 6, 14, 3, ginger);
+
+        // Тело
+        Render2DUtils.fillRoundedRect(ctx, cx - 26, cy - 16, 52, 34, 16, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx - 24, cy - 14, 48, 30, 14, white);
+        Render2DUtils.fillRoundedRect(ctx, cx - 24, cy + 2, 18, 14, 7, dark);
+        Render2DUtils.fillRoundedRect(ctx, cx + 10, cy + 2, 14, 14, 7, ginger);
+
+        // Голубой шарф
+        Render2DUtils.fillRoundedRect(ctx, cx - 22, cy - 14, 44, 10, 5, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx - 20, cy - 12, 40, 6, 3, scarf);
+        Render2DUtils.fillRoundedRect(ctx, cx + 6, cy - 8, 8, 16, 3, scarf);
+
+        // Уши (левое рыжее, правое тёмное)
+        Render2DUtils.fillRoundedRect(ctx, cx - 25, cy - 48, 16, 18, 5, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx - 23, cy - 46, 12, 14, 4, ginger);
+        Render2DUtils.fillRoundedRect(ctx, cx + 9, cy - 48, 16, 18, 5, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx + 11, cy - 46, 12, 14, 4, dark);
+
+        // Голова
+        Render2DUtils.fillRoundedRect(ctx, cx - 28, cy - 40, 56, 32, 15, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx - 26, cy - 38, 52, 28, 13, white);
+
+        // Большие глаза с бликами
+        Render2DUtils.fillRoundedRect(ctx, cx - 18, cy - 30, 12, 13, 6, 0xFF4B2E7A);
+        ctx.fill(cx - 16, cy - 28, cx - 12, cy - 24, 0xFFFFFFFF);
+        Render2DUtils.fillRoundedRect(ctx, cx + 6, cy - 30, 12, 13, 6, 0xFF4B2E7A);
+        ctx.fill(cx + 8, cy - 28, cx + 12, cy - 24, 0xFFFFFFFF);
+
+        // Щёчки, носик и ротик
+        ctx.fill(cx - 23, cy - 20, cx - 17, cy - 17, pink);
+        ctx.fill(cx + 17, cy - 20, cx + 23, cy - 17, pink);
+        ctx.fill(cx - 2, cy - 21, cx + 2, cy - 19, pink);
+        ctx.fill(cx - 5, cy - 17, cx + 5, cy - 16, outline);
 
         // Усы
-        ctx.fill(cx - 38, cy - 17, cx - 24, cy - 16, 0xCCFFFFFF);
-        ctx.fill(cx - 36, cy - 12, cx - 24, cy - 11, 0xCCFFFFFF);
-        ctx.fill(cx + 24, cy - 17, cx + 38, cy - 16, 0xCCFFFFFF);
-        ctx.fill(cx + 24, cy - 12, cx + 36, cy - 11, 0xCCFFFFFF);
+        ctx.fill(cx - 38, cy - 23, cx - 27, cy - 22, outline);
+        ctx.fill(cx - 38, cy - 19, cx - 27, cy - 18, outline);
+        ctx.fill(cx + 27, cy - 23, cx + 38, cy - 22, outline);
+        ctx.fill(cx + 27, cy - 19, cx + 38, cy - 18, outline);
 
         // Лапки
-        Render2DUtils.fillRoundedRect(ctx, cx - 28, cy + 36, 18, 10, 5, white);
-        Render2DUtils.fillRoundedRect(ctx, cx + 10, cy + 36, 18, 10, 5, white);
+        Render2DUtils.fillRoundedRect(ctx, cx - 12, cy + 8, 10, 12, 4, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx - 10, cy + 9, 6, 10, 3, white);
+        Render2DUtils.fillRoundedRect(ctx, cx + 2, cy + 8, 10, 12, 4, outline);
+        Render2DUtils.fillRoundedRect(ctx, cx + 4, cy + 9, 6, 10, 3, white);
+    }
+
+    private void drawSparks(DrawContext ctx, float time) {
+        for (Spark s : sparks) {
+            float pulse = 0.45f + 0.55f * (float) Math.sin(time * s.speed + s.phase);
+            int alpha = Math.round(pulse * 190f);
+            int sx = Math.round(s.xNorm * this.width);
+            int sy = Math.round(s.yNorm * this.height + (float) Math.sin(time * 1.2f + s.phase) * 3f);
+            ctx.fill(sx - 1, sy - 1, sx + 2, sy + 2, (alpha << 24) | 0xFFE9A8);
+        }
     }
 
     private void updateAndDrawSnow(DrawContext ctx, float dt, float time) {
@@ -266,7 +427,6 @@ public class WinterMenuScreen extends Screen {
             return true;
         }
 
-        // ClickGUI
         int gw = 72;
         int gh = 20;
         int gx = this.width - gw - 12;
