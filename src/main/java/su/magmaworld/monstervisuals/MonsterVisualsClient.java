@@ -8,6 +8,7 @@ import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 import su.magmaworld.monstervisuals.config.ConfigManager;
 import su.magmaworld.monstervisuals.gui.ClickGuiScreen;
+import su.magmaworld.monstervisuals.hud.HudManager;
 import su.magmaworld.monstervisuals.module.Category;
 import su.magmaworld.monstervisuals.module.Module;
 import su.magmaworld.monstervisuals.module.ModuleManager;
@@ -19,6 +20,7 @@ public class MonsterVisualsClient implements ClientModInitializer {
     private static final ModuleManager MODULE_MANAGER = new ModuleManager();
     private static final ThemeManager THEME_MANAGER = new ThemeManager();
     private static final ConfigManager CONFIG_MANAGER = new ConfigManager();
+    private static final HudManager HUD_MANAGER = new HudManager();
 
     private static KeyBinding openGuiKey;
 
@@ -46,4 +48,5 @@ public class MonsterVisualsClient implements ClientModInitializer {
     public static ModuleManager modules() { return MODULE_MANAGER; }
     public static ThemeManager themes() { return THEME_MANAGER; }
     public static ConfigManager configs() { return CONFIG_MANAGER; }
+    public static HudManager hud() { return HUD_MANAGER; }
 }
