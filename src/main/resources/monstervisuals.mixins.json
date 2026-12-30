@@ -3,7 +3,8 @@
   "package": "su.magmaworld.monstervisuals.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "BossBarHudMixin"
+    "BossBarHudMixin",
+    "TitleScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
