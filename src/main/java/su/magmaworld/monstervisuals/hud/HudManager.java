@@ -6,8 +6,17 @@ import su.magmaworld.monstervisuals.MonsterVisualsClient;
 import su.magmaworld.monstervisuals.hud.elements.ArmorHudElement;
 import su.magmaworld.monstervisuals.hud.elements.ArrayListHudElement;
 import su.magmaworld.monstervisuals.hud.elements.CooldownsHudElement;
+import su.magmaworld.monstervisuals.hud.elements.CustomBossBarHudElement;
+import su.magmaworld.monstervisuals.hud.elements.CustomHotbarHudElement;
+import su.magmaworld.monstervisuals.hud.elements.CustomScoreboardHudElement;
+import su.magmaworld.monstervisuals.hud.elements.DynamicIslandHudElement;
 import su.magmaworld.monstervisuals.hud.elements.EffectsHudElement;
+import su.magmaworld.monstervisuals.hud.elements.InventoryHudElement;
+import su.magmaworld.monstervisuals.hud.elements.KeyStrokesHudElement;
 import su.magmaworld.monstervisuals.hud.elements.MetricsHudElement;
+import su.magmaworld.monstervisuals.hud.elements.NotificationsHudElement;
+import su.magmaworld.monstervisuals.hud.elements.TargetHudElement;
+import su.magmaworld.monstervisuals.hud.elements.TotemCounterHudElement;
 import su.magmaworld.monstervisuals.hud.elements.WatermarkHudElement;
 import su.magmaworld.monstervisuals.theme.Theme;
 
@@ -25,11 +34,20 @@ public class HudManager {
 
     public HudManager() {
         elements.add(new WatermarkHudElement(8, 8, true));
+        elements.add(new DynamicIslandHudElement(180, 6, false));
         elements.add(new ArrayListHudElement(420, 8, true));
         elements.add(new MetricsHudElement(8, 120, true));
         elements.add(new ArmorHudElement(220, 220, false));
         elements.add(new EffectsHudElement(8, 200, false));
         elements.add(new CooldownsHudElement(320, 140, false));
+        elements.add(new TargetHudElement(240, 170, false));
+        elements.add(new TotemCounterHudElement(360, 220, false));
+        elements.add(new KeyStrokesHudElement(8, 250, false));
+        elements.add(new InventoryHudElement(140, 220, false));
+        elements.add(new NotificationsHudElement(360, 40, true));
+        elements.add(new CustomHotbarHudElement(160, 310, false));
+        elements.add(new CustomScoreboardHudElement(430, 140, false));
+        elements.add(new CustomBossBarHudElement(160, 32, false));
     }
 
     public List<HudElement> getElements() {
@@ -74,7 +92,6 @@ public class HudManager {
         float w = dragging.getWidth() * dragging.getScale();
         float h = dragging.getHeight() * dragging.getScale();
 
-        // Привязка к краям экрана и центру
         if (Math.abs(nx - 4f) <= snapThreshold) nx = 4f;
         if (Math.abs((nx + w) - (screenWidth - 4f)) <= snapThreshold) nx = screenWidth - 4f - w;
         if (Math.abs((nx + w / 2f) - (screenWidth / 2f)) <= snapThreshold) nx = screenWidth / 2f - w / 2f;
